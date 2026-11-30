@@ -31,6 +31,18 @@
           <button
             type="button"
             class="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            :class="mapMode === 'satellite' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'"
+            :aria-pressed="mapMode === 'satellite'"
+            @click="toggleMapMode"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5a17.92 17.92 0 0 1-8.716-2.247m0 0A8.966 8.966 0 0 1 3 12c0-1.264.26-2.466.732-3.558" />
+            </svg>
+            {{ mapMode === 'satellite' ? 'Satélite' : 'Mapa' }}
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             :class="isHeatVisible ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'"
             :aria-pressed="isHeatVisible"
             @click="toggleHeatLayer"
@@ -86,10 +98,10 @@
           <span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-stone-400"></span>Inativo ({{ inactiveDevices }})</span>
         </div>
 
-        <div class="flex min-w-44 items-center gap-2 text-[11px] text-gray-500">
-          <span>Baixa</span>
-          <span class="h-2 flex-1 rounded-full bg-gradient-to-r from-cyan-400 via-lime-400 via-55% to-rose-500 md:w-32"></span>
-          <span>Alta densidade</span>
+        <div class="flex min-w-52 items-center gap-2 text-[11px] text-gray-500">
+          <span>Baixo índice</span>
+          <span class="h-2 flex-1 rounded-full bg-gradient-to-r from-cyan-400 via-lime-400 via-55% to-rose-500 md:w-36"></span>
+          <span>Alto índice de bicudos</span>
         </div>
       </footer>
     </section>
@@ -112,45 +124,73 @@ const props = defineProps({
 
 const mapContainer = ref(null)
 const isHeatVisible = ref(true)
+const mapMode = ref('satellite')
 
 let map = null
 let heatLayer = null
 let markersLayer = null
 let baseLayer = null
 
-const tileProviders = [
-  {
-    url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
-    options: {
-      attribution: '&copy; OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team',
-      maxZoom: 19,
-      subdomains: 'abc',
+const tileProviders = {
+  satellite: [
+    {
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      options: {
+        attribution: 'Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics',
+        maxZoom: 19,
+        maxNativeZoom: 18,
+      },
     },
-  },
-  {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-    options: {
-      attribution: 'Tiles &copy; Esri',
-      maxZoom: 19,
+    {
+      url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+      options: {
+        attribution: '&copy; OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team',
+        maxZoom: 19,
+        subdomains: 'abc',
+      },
     },
-  },
-]
+  ],
+  street: [
+    {
+      url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+      options: {
+        attribution: '&copy; OpenStreetMap contributors, Tiles style by Humanitarian OpenStreetMap Team',
+        maxZoom: 19,
+        subdomains: 'abc',
+      },
+    },
+    {
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      options: {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19,
+      },
+    },
+  ],
+}
 
-const loadTileProvider = (providerIndex = 0) => {
+const loadTileProvider = (mode = mapMode.value, providerIndex = 0) => {
   if (!map) return
 
   if (baseLayer) {
     map.removeLayer(baseLayer)
   }
 
-  const provider = tileProviders[providerIndex]
+  const providers = tileProviders[mode] ?? tileProviders.satellite
+  const provider = providers[providerIndex]
   baseLayer = L.tileLayer(provider.url, provider.options)
 
-  if (providerIndex < tileProviders.length - 1) {
-    baseLayer.once('tileerror', () => loadTileProvider(providerIndex + 1))
+  if (providerIndex < providers.length - 1) {
+    baseLayer.once('tileerror', () => loadTileProvider(mode, providerIndex + 1))
   }
 
   baseLayer.addTo(map)
+  baseLayer.bringToBack()
+}
+
+const toggleMapMode = () => {
+  mapMode.value = mapMode.value === 'satellite' ? 'street' : 'satellite'
+  loadTileProvider(mapMode.value, 0)
 }
 
 const validDevices = computed(() => props.devices
@@ -188,14 +228,51 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character
   '"': '&quot;',
 })[character])
 
+const getInfestationMeta = (weevilCount) => {
+  if (weevilCount === null || weevilCount === undefined || !Number.isFinite(Number(weevilCount))) {
+    return { label: 'Sem leitura', color: '#64748b', bg: '#f1f5f9' }
+  }
+
+  const count = Math.max(0, Number(weevilCount))
+  if (count >= 10) {
+    return { label: `${count} bicudos · Crítico`, color: '#b91c1c', bg: '#fee2e2' }
+  }
+  if (count >= 4) {
+    return { label: `${count} bicudos · Atenção`, color: '#a16207', bg: '#fef3c7' }
+  }
+  if (count >= 1) {
+    return { label: `${count} ${count === 1 ? 'bicudo' : 'bicudos'} · Baixo`, color: '#047857', bg: '#d1fae5' }
+  }
+  return { label: '0 bicudos · Controlado', color: '#0e7490', bg: '#cffafe' }
+}
+
+const getHeatIntensity = (device) => {
+  const count = device.weevil_count
+  if (count === null || count === undefined || !Number.isFinite(Number(count))) {
+    return 0.16
+  }
+
+  const weevils = Math.max(0, Number(count))
+  if (weevils === 0) return 0.18
+  if (weevils <= 3) return 0.24 + (weevils / 3) * 0.14
+  if (weevils <= 9) return 0.46 + ((weevils - 3) / 6) * 0.26
+  return Math.min(1, 0.86 + ((weevils - 10) / 8) * 0.14)
+}
+
 const popupContent = (device) => {
   const status = statusMeta[device.status] ?? { label: 'Desconhecido', color: '#64748b' }
   const type = device.type === 'GATEWAY' ? 'Gateway' : 'Nó sensor'
+  const infestation = device.type === 'GATEWAY' ? null : getInfestationMeta(device.weevil_count)
 
   return `
     <div class="device-popup">
       <div class="device-popup__eyebrow">${escapeHtml(type)}</div>
       <strong class="device-popup__title">${escapeHtml(device.name)}</strong>
+      ${infestation ? `
+        <div class="device-popup__infestation" style="color:${infestation.color};background:${infestation.bg}">
+          ${escapeHtml(infestation.label)}
+        </div>
+      ` : ''}
       <div class="device-popup__status">
         <span style="background:${status.color}"></span>${escapeHtml(status.label)}
       </div>
@@ -218,35 +295,42 @@ const fitDevices = () => {
 
   map.fitBounds(bounds, {
     animate: true,
-    maxZoom: 15,
-    padding: [48, 48],
+    maxZoom: 17,
+    padding: [56, 56],
   })
 }
 
 const updateMapLayers = (shouldFit = false) => {
   if (!map || !heatLayer || !markersLayer) return
 
-  const heatPoints = validDevices.value.map((device) => [device.latitude, device.longitude, 1])
+  const sensorDevices = validDevices.value.filter((device) => device.type !== 'GATEWAY')
+  const heatSource = sensorDevices.length > 0 ? sensorDevices : validDevices.value
+  const heatPoints = heatSource.map((device) => [device.latitude, device.longitude, getHeatIntensity(device)])
   heatLayer.setLatLngs(heatPoints)
   markersLayer.clearLayers()
 
   validDevices.value.forEach((device) => {
     const status = statusMeta[device.status] ?? { color: '#64748b' }
+    const isGateway = device.type === 'GATEWAY'
     const marker = L.circleMarker([device.latitude, device.longitude], {
-      radius: device.type === 'GATEWAY' ? 7 : 5.5,
+      radius: isGateway ? 7.5 : 5.5,
       color: '#ffffff',
-      weight: 2,
-      fillColor: status.color,
+      weight: isGateway ? 2.5 : 2,
+      fillColor: isGateway ? '#0f172a' : status.color,
       fillOpacity: 1,
-      opacity: 0.95,
+      opacity: 0.98,
     })
+
+    const tooltipLabel = !isGateway && device.weevil_count !== null && device.weevil_count !== undefined
+      ? `${device.name} · ${device.weevil_count} ${Number(device.weevil_count) === 1 ? 'bicudo' : 'bicudos'}`
+      : device.name
 
     marker.bindPopup(popupContent(device), {
       closeButton: false,
       maxWidth: 260,
       offset: [0, -4],
     })
-    marker.bindTooltip(escapeHtml(device.name), {
+    marker.bindTooltip(escapeHtml(tooltipLabel), {
       direction: 'top',
       offset: [0, -7],
       opacity: 0.95,
@@ -264,7 +348,7 @@ const toggleHeatLayer = () => {
 
   if (isHeatVisible.value) {
     heatLayer.addTo(map)
-    heatLayer.bringToBack()
+    heatLayer.bringToBack?.()
   } else {
     map.removeLayer(heatLayer)
   }
@@ -288,16 +372,17 @@ const initializeMap = async () => {
   L.control.zoom({ position: 'bottomright' }).addTo(map)
 
   heatLayer = L.heatLayer([], {
-    radius: 42,
-    blur: 30,
-    maxZoom: 17,
-    minOpacity: 0.32,
+    radius: 28,
+    blur: 20,
+    max: 1.0,
+    maxZoom: 1,
+    minOpacity: 0.22,
     gradient: {
-      0.15: '#22d3ee',
+      0.15: '#06b6d4',
       0.35: '#22c55e',
       0.55: '#a3e635',
       0.72: '#facc15',
-      0.86: '#fb923c',
+      0.86: '#f97316',
       1: '#ef4444',
     },
   }).addTo(map)
@@ -380,6 +465,16 @@ onBeforeUnmount(() => {
   display: block;
   color: #111827;
   font-size: 14px;
+}
+
+:deep(.device-popup__infestation) {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 :deep(.device-popup__status) {
