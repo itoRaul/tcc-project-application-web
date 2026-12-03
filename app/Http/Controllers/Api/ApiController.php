@@ -25,7 +25,7 @@ class ApiController extends Controller
         if (!$device) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Device not registered with MAC: ' . $validated['mac_address'],
+                'message' => 'Dispositivo não cadastrado no banco de dados.',
             ], 404);
         }
 
@@ -41,7 +41,7 @@ class ApiController extends Controller
             Alert::create([
                 'device_id'   => $device->id,
                 'alert_type'  => 'HIGH_INFESTATION',
-                'message'     => "Critical infestation detected at {$device->name}: {$validated['weevil_count']} weevils.",
+                'message'     => "Infestação crítica detectada na {$device->name}: {$validated['weevil_count']} bicudos.",
                 'is_resolved' => false,
             ]);
         }
@@ -50,14 +50,14 @@ class ApiController extends Controller
             Alert::create([
                 'device_id'   => $device->id,
                 'alert_type'  => 'LOW_BATTERY',
-                'message'     => "Low battery on {$device->name}: {$validated['battery_level']}%.",
+                'message'     => "Bateria baixa na {$device->name}: carga restante de {$validated['battery_level']}%.",
                 'is_resolved' => false,
             ]);
         }
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Reading saved successfully',
+            'message' => 'Leitura salva com sucesso!',
             'data'    => $reading,
         ], 201);
     }

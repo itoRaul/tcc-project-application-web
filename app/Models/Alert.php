@@ -16,8 +16,20 @@ class Alert extends Model
         'message',
         'is_resolved',
         'created_at',
-        'update_at',
+        'updated_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_resolved' => 'boolean',
+        ];
+    }
+
+    public function device()
+    {
+        return $this->belongsTo(Device::class);
+    }
 
     public function reading()
     {
